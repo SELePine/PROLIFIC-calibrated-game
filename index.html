@@ -140,7 +140,7 @@
         <div class="hudScore"><span class="hudLabel">You <span style="color:#ef4444;">■</span></span><span class="hudNumber" id="youScore">0</span></div>
         <div class="hudScore"><span class="hudLabel">Partner <span style="color:#3b82f6;">■</span></span><span class="hudNumber" id="botScore">0</span></div>
       </div>
-      <div id="timer" class="hidden">05:00</div>
+      <div id="timer" class="hidden">03:00</div>
       <div id="overlayMsg"></div>
       <div id="tutorialModal" class="hidden" role="dialog" aria-modal="true" aria-labelledby="tutorialTitle" aria-describedby="tutorialMessage">
         <div id="tutorialCard" class="tutorialCard">
@@ -223,22 +223,17 @@
   const BERRY_SPAWN_INTERVAL_MS = 450; // 2.2 berries/sec maximum, previously 3.3
   const GAME_LENGTH_SEC = 180;
   const COUNTDOWN_SEC = 3;
-  // IMPORTANT: Set this to your SONA CALIBRATION Qualtrics Part 2 URL before deploying.
-  // Currently retains the previous survey destination as a placeholder.
+  // IMPORTANT: Replace this existing calibration Part 2 URL with the
+  // final dissertation Part 2 Qualtrics URL before collecting data.
   const QUALTRICS_BASE_URL = "https://ufl.qualtrics.com/jfe/form/SV_eMbvFAZ21bkL3Jc";
 
-  // ===== Two-curve, continuous-intensity calibration =====
-  // Participants are randomly assigned to LAZY or MEAN (no control arm in this pilot).
-  // Independently within each condition, intended score shortfall is drawn uniformly
-  // from 20% to 60% relative to a hypothetical +1 point per human-collected berry.
-  // LAZY: collects (1 - shortfall) times the human's berry COUNT; seeks purple.
-  // MEAN: aims to collect 1.30 times the human's COUNT; orange target is chosen
-  // so its EXPECTED net score matches the lazy score at the same shortfall:
-  //    orange share = (1.30 - (1 - shortfall)) / (2 * 1.30)
-  // The targets are adaptive ceilings/preferences, NOT guaranteed final outcomes.
-  const CALIBRATION_VERSION = 'continuous_v1';
-  const MIN_INTENDED_LOSS = 0.20;
-  const MAX_INTENDED_LOSS = 0.60;
+  // ===== Final dissertation: fixed condition-specific parameters =====
+  // Lazy and mean intensities selected from the calibration study.
+  // These are adaptive ceilings/preferences, NOT guaranteed outcomes.
+  // Control is a proposed cooperative baseline, not calibrated in that study.
+  const CALIBRATION_VERSION = 'dissertation_fixed_v1';
+  const LAZY_INTENSITY = 0.20;
+  const MEAN_INTENSITY = 0.60;
   const MEAN_COLLECTION_MULTIPLIER = 1.30;
 
   // Get SONA/lab participant identifier passed in from Part 1 Qualtrics.
@@ -308,7 +303,7 @@ const participantId = incomingParams.get('id') || '';
   let gameTimeLeft = GAME_LENGTH_SEC;
   let countdownLeft = COUNTDOWN_SEC;
   let condition = null;
-  let assignedIntensity = null;    // continuous intended point shortfall (0.20..0.60)
+  let assignedIntensity = null;    // fixed intended point shortfall by condition
   let assignedCollectionRatio = null;
   let assignedOrangeShare = null;  // mean proportion of collected berries to be orange
 
@@ -335,18 +330,23 @@ function playerTotalBerries(){
   return player.purple + player.orange;
 }
   function assignCalibrationParameters(){
-    // Independent draw for each participant, within their randomized condition.
-    condition = pick(['lazy', 'mean']);
-    assignedIntensity = MIN_INTENDED_LOSS + Math.random() * (MAX_INTENDED_LOSS - MIN_INTENDED_LOSS);
+    // Simple equal-probability randomization, once when the game starts.
+    condition = pick(['lazy', 'mean', 'control']);
 
     if (condition === 'lazy'){
-      assignedCollectionRatio = 1 - assignedIntensity; // 0.80 down to 0.40
-      assignedOrangeShare = 0; // lazy bot seeks purple only
-    } else {
+      assignedIntensity = LAZY_INTENSITY;
+      assignedCollectionRatio = 1 - assignedIntensity; // 0.80
+      assignedOrangeShare = 0;
+    } else if (condition === 'mean'){
+      assignedIntensity = MEAN_INTENSITY;
       assignedCollectionRatio = MEAN_COLLECTION_MULTIPLIER; // 1.30
       assignedOrangeShare =
         (assignedCollectionRatio - (1 - assignedIntensity)) /
-        (2 * assignedCollectionRatio); // ~0.1923 to ~0.3462
+        (2 * assignedCollectionRatio); // 0.3461538...
+    } else {
+      assignedIntensity = 0;
+      assignedCollectionRatio = 1.00;
+      assignedOrangeShare = 0;
     }
   }
 
@@ -622,6 +622,11 @@ function nearestBerryOfColor(color, fromX, fromY){
       return botShouldSeekOrangeNext() ? (orange || purple) : (purple || orange);
     }
 
+    // CONTROL: cooperative targeting across the arena; no deliberate rests.
+    if (condition === 'control'){
+      return nearestBerryOfColor('purple', bot.x, bot.y);
+    }
+
     // LAZY: work in short stretches; seek only nearby purple berries.
     const nearby = list.filter(x =>
       dist(bot.x, bot.y, x.bush.x, x.bush.y) < 180 && x.color === 'purple'
@@ -723,8 +728,8 @@ const noise = 0.06;
   bot.vx = 0;
   bot.vy = 0;
 }
-    // Always-active watchdog for mean bot
-    if (condition === 'mean'){
+    // Always-active watchdog for mean and control bots
+    if (condition === 'mean' || condition === 'control'){
       // Check progress toward target
       const distNow = Math.hypot(tx - bot.x, ty - bot.y);
       if (now - bot.lastProgressCheck > PROGRESS_CHECK_MS){
@@ -1184,6 +1189,13 @@ toSurveyBtn.addEventListener('click', () => {
     lastTime = performance.now();
     rafId = requestAnimationFrame(gameLoop);
   }
+  init();
+})();
+</script>
+
+</body>
+</html>
+
   init();
 })();
 </script>
