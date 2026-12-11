@@ -223,9 +223,8 @@
   const BERRY_SPAWN_INTERVAL_MS = 450; // 2.2 berries/sec maximum, previously 3.3
   const GAME_LENGTH_SEC = 180;
   const COUNTDOWN_SEC = 3;
-  // IMPORTANT: Replace this existing calibration Part 2 URL with the
-  // final dissertation Part 2 Qualtrics URL before collecting data.
-  const QUALTRICS_BASE_URL = "https://ufl.qualtrics.com/jfe/form/SV_eMbvFAZ21bkL3Jc";
+  // Final Prolific dissertation Part 2 survey.
+  const QUALTRICS_BASE_URL = "https://ufl.qualtrics.com/jfe/form/SV_3Ibxd8CJi49H1c2";
 
   // ===== Final dissertation: fixed condition-specific parameters =====
   // Lazy and mean intensities selected from the calibration study.
@@ -236,10 +235,12 @@
   const MEAN_INTENSITY = 0.60;
   const MEAN_COLLECTION_MULTIPLIER = 1.30;
 
-  // Get SONA/lab participant identifier passed in from Part 1 Qualtrics.
-  // Part 1 redirect should append ?id=${e://Field/id} to the game URL.
-const incomingParams = new URLSearchParams(window.location.search);
-const participantId = incomingParams.get('id') || '';
+  // Preserve the four Prolific parameters passed by Part 1 Qualtrics.
+  const incomingParams = new URLSearchParams(window.location.search);
+  const prolificParams = {};
+  for (const key of ['PROLIFIC_PID', 'STUDY_ID', 'SESSION_ID', 'MULTI_SESSION']) {
+    prolificParams[key] = incomingParams.get(key) || '';
+  }
   
   // Berry expiry
   const BERRY_MIN_TTL = 20;  // seconds
@@ -1149,7 +1150,7 @@ toSurveyBtn.addEventListener('click', () => {
     partner_idle_sec: Math.round(bot.idleTime).toString(),
     partner_rest_sec: Math.round(bot.restTime).toString(),
     partner_at_cap_sec: Math.round(bot.atCapTime).toString(),
-    id: participantId,
+    ...prolificParams,
     condition: condition || '',
     player_orange: player.orange.toString(),
     player_purple: player.purple.toString(),
@@ -1195,11 +1196,3 @@ toSurveyBtn.addEventListener('click', () => {
 
 </body>
 </html>
-
-  init();
-})();
-</script>
-
-</body>
-</html>
-0 pts
